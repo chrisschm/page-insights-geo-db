@@ -78,8 +78,3 @@ actual project source in it, so there's no equivalent reason to route it through
 4. If this repo doesn't live at `chrisschm/page-insights-geo-db` on GitHub, update
    `CountryIndexBuilder::DEFAULT_PREBUILT_URL` in the plugin repo (or just set the `Pre-built index
    URL` config field per-site) to point at wherever it actually ended up.
-
-## License
-
-Not yet set - add one before making this repo public (MIT, matching the main plugin repo, would be
-the obvious consistent choice, but that's your call, not assumed here).
