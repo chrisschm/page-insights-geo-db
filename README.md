@@ -58,17 +58,24 @@ most installations don't need to do anything. The relevant config fields (Settin
 
 ## Setup (for whoever is standing this repo up)
 
-1. Push this repo's contents to a new, public Codeberg (and optionally GitHub-mirrored, same as
-   the main plugin) repository.
-2. If hosted on GitHub (directly or as the mirror): Actions needs to be enabled for the repo
-   (Settings → Actions → General), and the default `GITHUB_TOKEN` needs `contents: write` - already
-   requested via the `permissions:` block in the workflow, but repo-level "Workflow permissions"
-   (Settings → Actions → General → Workflow permissions) must allow at least
-   "Read and write permissions" for that to actually take effect.
+Hosted directly and only on GitHub (`github.com/chrisschm/page-insights-geo-db`) - deliberately
+**not** mirrored from/to Codeberg, unlike the main plugin repo. A scheduled GitHub Actions workflow
+only ever executes for a repository actually hosted on GitHub (Codeberg/Forgejo has its own,
+separate Actions system and doesn't run `.github/workflows/*.yml` at all), so this repo has to live
+there directly for the schedule to fire. Keeping the main plugin's source on Codeberg as the
+authoritative host still matters; this repo is a small, single-purpose build/CI utility with no
+actual project source in it, so there's no equivalent reason to route it through Codeberg too.
+
+1. Push this repo's contents to a new, public GitHub repository at `chrisschm/page-insights-geo-db`
+   (or wherever else - see step 4 if the location differs from the default).
+2. Enable Actions for the repo (Settings → Actions → General), and make sure the default
+   `GITHUB_TOKEN` has `contents: write` - already requested via the `permissions:` block in the
+   workflow, but repo-level "Workflow permissions" (Settings → Actions → General → Workflow
+   permissions) must allow at least "Read and write permissions" for that to actually take effect.
 3. Trigger the workflow once manually (`Actions` tab → "Build geo country index" →
    "Run workflow") to verify it completes and creates the `latest` release before relying on the
    schedule.
-4. If this repo doesn't live at `chschmidt/page-insights-geo-db` on Codeberg, update
+4. If this repo doesn't live at `chrisschm/page-insights-geo-db` on GitHub, update
    `CountryIndexBuilder::DEFAULT_PREBUILT_URL` in the plugin repo (or just set the `Pre-built index
    URL` config field per-site) to point at wherever it actually ended up.
 
