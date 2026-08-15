@@ -1,0 +1,78 @@
+name: Build geo country index
+
+# Runs the exact same RirStatsParser/CountryIndexBuilder pipeline used by
+# grav-plugin-page-insights itself, but on a well-resourced CI runner
+# instead of on every individual site's own (often shared, memory- and
+# traffic-constrained) hosting. See that repo's docs/ARCHITECTURE.md
+# "Geolocation" section for the full reasoning:
+#  - RIPE/NRO's combined delegated-stats snapshot is ~54 MB with no
+#    compressed or incremental/delta distribution option, so *someone* has
+#    to download it in full each cycle - doing that once here instead of
+#    once per installation avoids both a meaningful per-site traffic cost
+#    on constrained hosting and repeated load on RIPE's own infrastructure.
+#  - Building the compact index from several hundred thousand individual
+#    RIR records needs a temporarily raised PHP memory_limit (~512M) that a
+#    typical shared-hosting PHP-FPM worker may not tolerate; a GitHub-hosted
+#    runner has plenty of headroom for this, so the constraint that matters
+#    on a website's own server simply isn't a constraint here.
+#
+# Publishes the result as a single rolling "latest" GitHub Release asset
+# (not a git commit) - a new asset each run, not a growing git history, so
+# this repo never repeats the ~47 MB-binary-committed-to-git mistake the
+# main plugin repo already made once and moved away from.
+
+on:
+  schedule:
+    # Weekly, Monday 03:17 UTC - an off-the-hour minute to avoid piling on
+    # top of the very start of every hour, which is when a large share of
+    # scheduled Actions jobs across GitHub tend to fire. Weekly balances
+    # freshness against load on RIPE's infrastructure and this job's own
+    # runtime; adjust here if a different cadence is wanted later - nothing
+    # else needs to change, consuming sites just poll for a new "latest"
+    # release independently of how often it actually changes.
+    - cron: '17 3 * * 1'
+  workflow_dispatch: {}
+    # Manual trigger - e.g. to verify the pipeline works right after setting
+    # this repo up, or to force a rebuild between scheduled runs.
+
+permissions:
+  contents: write # needed to create/update the "latest" release + asset
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repo
+        uses: actions/checkout@v4
+
+      - name: Checkout page-insights' Geolocation classes (read-only, main branch)
+        uses: actions/checkout@v4
+        with:
+          repository: chrisschm/grav-plugin-page-insights
+          ref: main
+          path: plugin-src
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl
+
+      - name: Build index
+        run: php build/build-index.php
+
+      - name: Publish rolling "latest" release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BUILD_DATE="$(date -u +%Y-%m-%d)"
+
+          # Delete + recreate rather than `gh release upload --clobber`:
+          # this also rewrites the release notes with the current build's
+          # own stats every run, not just the asset.
+          gh release delete latest --yes --cleanup-tag || true
+
+          gh release create latest dist/geo-country-index.bin \
+            --title "Geo country index (built ${BUILD_DATE})" \
+            --notes "$(cat dist/release-notes.md)"
